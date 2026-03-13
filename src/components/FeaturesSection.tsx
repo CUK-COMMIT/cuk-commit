@@ -1,7 +1,7 @@
 import {
   Heart,
   Users,
-  Gem,
+  PenLine,
   GraduationCap,
   ShieldCheck,
 } from "lucide-react";
@@ -13,7 +13,7 @@ const features = [
   {
     icon: Heart,
     title: "Love",
-    description: "Meaningful connections, not random swipes",
+    description: "Meaningful connections, not swipes",
     color: "text-rose-500",
     bgColor: "bg-rose-100 dark:bg-rose-900/30",
     glow:
@@ -29,14 +29,14 @@ const features = [
       "hover:shadow-[0_0_45px_rgba(168,85,247,0.7)] dark:hover:shadow-[0_0_55px_rgba(168,85,247,0.45)]",
   },
   {
-    icon: Gem,
-    title: "Commitment",
-    description: "Built for real relationships",
-    color: "text-pink-600 dark:text-pink-400",
-    bgColor: "bg-pink-100 dark:bg-pink-900/30",
-    glow:
-      "hover:shadow-[0_0_45px_rgba(236,72,153,0.7)] dark:hover:shadow-[0_0_55px_rgba(236,72,153,0.45)]",
-  },
+  icon: PenLine,
+  title: "Confessions",
+  description: "Share your feelings anonymously ",
+  color: "text-purple-600 dark:text-purple-400",
+  bgColor: "bg-purple-100 dark:bg-purple-900/30",
+  glow:
+    "hover:shadow-[0_0_45px_rgba(168,85,247,0.7)] dark:hover:shadow-[0_0_55px_rgba(168,85,247,0.45)]",
+},
   {
     icon: GraduationCap,
     title: "Campus Only",
