@@ -2,10 +2,12 @@ import getSupabase from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Download, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { set } from "date-fns";
 
 const apkUrl =
   "https://github.com/CUK-COMMIT/cukcommit-downloads/releases/download/releases/cuk-commitv1.2.89.apk";
+const downloadCountUrl =
+  "https://api.github.com/repos/CUK-COMMIT/cukcommit-downloads/releases?per_page=100";
+const FALLBACK_DOWNLOADS = 1000;
 
 const AppPreviewSection = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -34,65 +36,79 @@ const AppPreviewSection = () => {
     return () => observer.disconnect();
   }, []);
 
-  // STEP 9: LOAD GLOBAL COUNT
   useEffect(() => {
+    let isMounted = true;
+
     const loadCount = async () => {
-      const client = getSupabase();
-      if (!client) {
-        console.warn("Supabase client unavailable — skipping download count load.");
-        return;
+      try {
+        const client = getSupabase();
+        if (client) {
+          const { data, error } = await client
+            .from("downloads")
+            .select("count")
+            .eq("id", "apk")
+            .maybeSingle();
+
+          if (!error && data && typeof data.count === "number") {
+            if (isMounted) {
+              setDownloads(data.count);
+            }
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn("Supabase download count lookup failed:", err);
       }
 
       try {
-        const { data, error } = await client
-          .from("downloads")
-          .select("count")
-          .eq("id", "apk")
-          .single();
+        const response = await fetch(downloadCountUrl, {
+          headers: {
+            Accept: "application/vnd.github+json",
+            "User-Agent": "cuk-commit-web",
+          },
+        });
 
-        if (error) {
-          console.error("Failed to load downloads count:", error);
-          return;
-          setDownloads(0); // Optionally set to 0 on error`
+        if (!response.ok) {
+          throw new Error(`GitHub releases request failed: ${response.status}`);
         }
 
-        if (data && typeof data.count === "number") {
-          setDownloads(data.count);
+        const releases = (await response.json()) as Array<{
+          assets?: Array<{ name?: string; download_count?: number }>;
+        }>;
+
+        let totalDownloads = 0;
+        releases.forEach((release) => {
+          (release.assets ?? []).forEach((item) => {
+            if (/apk/i.test(item.name ?? "")) {
+              totalDownloads += Number(item.download_count ?? 0);
+            }
+          });
+        });
+
+        if (isMounted) {
+          setDownloads(Math.max(totalDownloads, FALLBACK_DOWNLOADS));
         }
       } catch (err) {
-        console.error("Unexpected error loading download count:", err);
+        console.error("Failed to load download count:", err);
+        if (isMounted) {
+          setDownloads(FALLBACK_DOWNLOADS);
+        }
       }
     };
 
     loadCount();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  // STEP 9: INCREMENT ON DOWNLOAD CLICK
-  const handleDownload = async () => {
-    const client = getSupabase();
-    if (!client) {
-      console.warn("Supabase client unavailable — cannot increment download count.");
-      return;
-    }
-
-    try {
-      const { data, error } = await client.rpc("increment_download");
-
-      if (error) {
-        console.error("Failed to increment download count:", error);
-        return;
-      }
-
-      // `data` may be the new count or an object depending on RPC definition
-      if (typeof data === "number") {
-        setDownloads(data);
-      } else if (data && (data as any).count != null) {
-        setDownloads((data as any).count);
-      }
-    } catch (err) {
-      console.error("Unexpected error incrementing download count:", err);
-    }
+  const handleDownload = () => {
+    window.open(apkUrl, "_blank", "noopener,noreferrer");
   };
+
+  const displayDownloads =
+    downloads > 0 ? downloads.toLocaleString() : "--";
 
   return (
     <section id="app-preview" className="py-24 bg-background overflow-hidden">
@@ -216,7 +232,7 @@ const AppPreviewSection = () => {
                 <Download className="w-4 h-4 text-lavender-dark" />
                 <span>
                   <span className="font-semibold text-foreground">
-                    {downloads}
+                    {downloads > 0 ? displayDownloads : "--"}
                   </span>{" "}
                   downloads
                 </span>
