@@ -3,15 +3,32 @@ import { Button } from "@/components/ui/button";
 import { Download, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-const apkUrl =
-  "https://github.com/CUK-COMMIT/cukcommit-downloads/releases/download/releases/cuk-commitv1.2.89.apk";
-const downloadCountUrl =
-  "https://api.github.com/repos/CUK-COMMIT/cukcommit-downloads/releases?per_page=100";
+const LATEST_APK_FALLBACK_URL =
+  "https://github.com/CUK-COMMIT/app.cukcommit/releases/latest/download/cukcommit-latest.apk";
+const RELEASES_API_URL =
+  "https://api.github.com/repos/CUK-COMMIT/app.cukcommit/releases?per_page=100";
 const FALLBACK_DOWNLOADS = 1000;
+
+interface GitHubReleaseAsset {
+  name?: string;
+  download_count?: number;
+  browser_download_url?: string;
+}
+
+interface GitHubRelease {
+  tag_name?: string;
+  draft?: boolean;
+  prerelease?: boolean;
+  assets?: GitHubReleaseAsset[];
+}
 
 const AppPreviewSection = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+
+  // AUTO-UPDATED RELEASE STATE
+  const [apkUrl, setApkUrl] = useState<string>(LATEST_APK_FALLBACK_URL);
+  const [latestVersion, setLatestVersion] = useState<string | null>(null);
 
   // DOWNLOAD COUNTER STATE
   const [downloads, setDownloads] = useState<number>(0);
@@ -39,7 +56,9 @@ const AppPreviewSection = () => {
   useEffect(() => {
     let isMounted = true;
 
-    const loadCount = async () => {
+    const loadReleaseData = async () => {
+      let hasSupabaseCount = false;
+
       try {
         const client = getSupabase();
         if (client) {
@@ -50,10 +69,10 @@ const AppPreviewSection = () => {
             .maybeSingle();
 
           if (!error && data && typeof data.count === "number") {
+            hasSupabaseCount = true;
             if (isMounted) {
               setDownloads(data.count);
             }
-            return;
           }
         }
       } catch (err) {
@@ -61,10 +80,9 @@ const AppPreviewSection = () => {
       }
 
       try {
-        const response = await fetch(downloadCountUrl, {
+        const response = await fetch(RELEASES_API_URL, {
           headers: {
             Accept: "application/vnd.github+json",
-            "User-Agent": "cuk-commit-web",
           },
         });
 
@@ -72,31 +90,55 @@ const AppPreviewSection = () => {
           throw new Error(`GitHub releases request failed: ${response.status}`);
         }
 
-        const releases = (await response.json()) as Array<{
-          assets?: Array<{ name?: string; download_count?: number }>;
-        }>;
+        const releases = (await response.json()) as GitHubRelease[];
 
-        let totalDownloads = 0;
-        releases.forEach((release) => {
-          (release.assets ?? []).forEach((item) => {
-            if (/apk/i.test(item.name ?? "")) {
-              totalDownloads += Number(item.download_count ?? 0);
-            }
+        // Pick newest published release with an APK asset
+        const latestRelease = releases.find(
+          (r) =>
+            !r.draft &&
+            !r.prerelease &&
+            (r.assets ?? []).some((a) => /\.apk$/i.test(a.name ?? ""))
+        );
+
+        if (latestRelease && isMounted) {
+          const assets = (latestRelease.assets ?? []).filter((a) =>
+            /\.apk$/i.test(a.name ?? "")
+          );
+          // Prefer versioned APK filename over cukcommit-latest.apk
+          const preferredAsset =
+            assets.find((a) => !/latest/i.test(a.name ?? "")) ?? assets[0];
+
+          if (preferredAsset?.browser_download_url) {
+            setApkUrl(preferredAsset.browser_download_url);
+          }
+          if (latestRelease.tag_name) {
+            setLatestVersion(latestRelease.tag_name);
+          }
+        }
+
+        if (!hasSupabaseCount) {
+          let totalDownloads = 0;
+          releases.forEach((release) => {
+            (release.assets ?? []).forEach((item) => {
+              if (/apk/i.test(item.name ?? "")) {
+                totalDownloads += Number(item.download_count ?? 0);
+              }
+            });
           });
-        });
 
-        if (isMounted) {
-          setDownloads(Math.max(totalDownloads, FALLBACK_DOWNLOADS));
+          if (isMounted) {
+            setDownloads(Math.max(totalDownloads, FALLBACK_DOWNLOADS));
+          }
         }
       } catch (err) {
-        console.error("Failed to load download count:", err);
-        if (isMounted) {
+        console.error("Failed to load release info:", err);
+        if (!hasSupabaseCount && isMounted) {
           setDownloads(FALLBACK_DOWNLOADS);
         }
       }
     };
 
-    loadCount();
+    loadReleaseData();
 
     return () => {
       isMounted = false;
@@ -231,6 +273,14 @@ const AppPreviewSection = () => {
               <p className="text-sm text-muted-foreground flex items-center gap-2">
                 <Download className="w-4 h-4 text-lavender-dark" />
                 <span>
+                  {latestVersion ? (
+                    <>
+                      <span className="font-semibold text-foreground">
+                        {latestVersion}
+                      </span>{" "}
+                      •{" "}
+                    </>
+                  ) : null}
                   <span className="font-semibold text-foreground">
                     {downloads > 0 ? displayDownloads : "--"}
                   </span>{" "}
