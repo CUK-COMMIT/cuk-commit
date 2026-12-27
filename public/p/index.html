@@ -27,6 +27,11 @@
     }
     h1 { margin: 0 0 12px; font-size: 24px; color: #e91e63; }
     p { margin: 0 0 24px; color: #555; line-height: 1.5; }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
     a.btn {
       display: inline-block;
       background: #e91e63;
@@ -36,21 +41,70 @@
       padding: 14px 28px;
       border-radius: 12px;
     }
+    a.btn-secondary {
+      display: inline-block;
+      background: transparent;
+      color: #e91e63;
+      border: 1.5px solid #e91e63;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 12px 24px;
+      border-radius: 12px;
+    }
+    .hidden { display: none; }
+    .hint {
+      margin-top: 16px;
+      margin-bottom: 0;
+      font-size: 13px;
+      color: #888;
+    }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>CUK Commit</h1>
-    <p>Opening this profile in the CUK Commit app...</p>
-    <a id="openBtn" class="btn" href="#">Open in App</a>
+    <p id="status">Opening this profile in the CUK Commit app...</p>
+    <div class="actions">
+      <a id="openBtn" class="btn" href="#">Open in App</a>
+      <a id="downloadBtn" class="btn-secondary hidden" href="/#app-preview">Download the App</a>
+    </div>
+    <p id="hint" class="hint hidden">
+      After installing, tap this link again to view the profile.
+    </p>
   </div>
   <script>
     const params = new URLSearchParams(window.location.search);
     const id = params.get('id');
+    const statusEl = document.getElementById('status');
+    const openBtn = document.getElementById('openBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const hintEl = document.getElementById('hint');
+
+    let appOpened = false;
+    const markOpened = () => { appOpened = true; };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) markOpened();
+    });
+    window.addEventListener('pagehide', markOpened);
+    window.addEventListener('blur', markOpened);
+
+    const showNotInstalled = () => {
+      if (appOpened) return;
+      statusEl.textContent =
+        "Looks like you don't have the CUK Commit app installed yet.";
+      downloadBtn.className = 'btn';
+      openBtn.className = 'btn-secondary';
+      hintEl.classList.remove('hidden');
+    };
+
     if (id) {
       const deepLink = 'com.app.cukcommit://profile?id=' + encodeURIComponent(id);
-      document.getElementById('openBtn').href = deepLink;
+      openBtn.href = deepLink;
       window.location.replace(deepLink);
+      setTimeout(showNotInstalled, 1800);
+    } else {
+      openBtn.classList.add('hidden');
+      showNotInstalled();
     }
   </script>
 </body>
