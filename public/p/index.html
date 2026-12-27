@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open Profile on CUK Commit</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      min-height: 100vh;
+      margin: 0;
+      align-items: center;
+      justify-content: center;
+      background: #fff5f8;
+      color: #1f1f1f;
+      text-align: center;
+      padding: 24px;
+    }
+    .card {
+      background: #fff;
+      padding: 32px 24px;
+      border-radius: 20px;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin: 0 0 12px; font-size: 24px; color: #e91e63; }
+    p { margin: 0 0 24px; color: #555; line-height: 1.5; }
+    a.btn {
+      display: inline-block;
+      background: #e91e63;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 14px 28px;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>CUK Commit</h1>
+    <p>Opening this profile in the CUK Commit app...</p>
+    <a id="openBtn" class="btn" href="#">Open in App</a>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    if (id) {
+      const deepLink = 'com.app.cukcommit://profile?id=' + encodeURIComponent(id);
+      document.getElementById('openBtn').href = deepLink;
+      window.location.replace(deepLink);
+    }
+  </script>
+</body>
+</html>
